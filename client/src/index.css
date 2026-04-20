@@ -715,6 +715,22 @@ input, select, textarea {
   left: -100px;
 }
 
+/* Project Card Hover */
+.zoom-hover {
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.zoom-hover:hover {
+  transform: translateY(-4px) scale(1.01);
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+}
+
+tr.zoom-hover:hover {
+  transform: translateY(0) scale(1);
+  box-shadow: none;
+  background-color: var(--bg-hover, rgba(255, 255, 255, 0.05));
+}
+
 .auth-container {
   width: 100%;
   max-width: 440px;

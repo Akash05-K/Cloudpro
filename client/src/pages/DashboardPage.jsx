@@ -21,6 +21,7 @@ export default function DashboardPage() {
   const navigate = useNavigate();
   const [stats, setStats] = useState({ projects: 0, tasks: 0, users: 0, completionRate: 0 });
   const [recentTasks, setRecentTasks] = useState([]);
+  const [leaderboard, setLeaderboard] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -32,6 +33,7 @@ export default function DashboardPage() {
       const promises = [
         api.get('/projects'),
         api.get('/tasks'),
+        api.get('/auth/users')
       ];
 
       if (isAdmin) {
@@ -41,10 +43,15 @@ export default function DashboardPage() {
       const results = await Promise.all(promises);
       const projects = results[0].data.data || [];
       const tasks = results[1].data.data || [];
+      const usersData = results[2].data.data || [];
+      
+      // Sort users by XP for scoreboard
+      const sortedUsers = [...usersData].sort((a, b) => (b.xp || 0) - (a.xp || 0)).slice(0, 5);
+      setLeaderboard(sortedUsers);
       
       let analyticsData = null;
-      if (isAdmin && results[2]) {
-        analyticsData = results[2].data.data;
+      if (isAdmin && results[3]) {
+        analyticsData = results[3].data.data;
       }
 
       const completedTasks = tasks.filter(t => t.status === 'done').length;
@@ -53,23 +60,13 @@ export default function DashboardPage() {
       setStats({
         projects: projects.length,
         tasks: tasks.length,
-        users: analyticsData ? analyticsData.summary.users : 0,
+        users: usersData.length,
         completionRate: computedCompletionRate,
         burnoutRadar: analyticsData ? analyticsData.burnoutRadar : null,
         xp: user?.xp || 0
       });
 
       setRecentTasks(tasks.slice(0, 5));
-
-      // If admin, fetch user count
-      if (isAdmin) {
-        try {
-          const usersRes = await api.get('/auth/users');
-          setStats((prev) => ({ ...prev, users: usersRes.data.count || 0 }));
-        } catch (e) {
-          // Not critical
-        }
-      }
     } catch (err) {
       console.error('Dashboard fetch error:', err);
     } finally {
@@ -219,8 +216,8 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* Quick Actions + Recent Tasks */}
-      <div style={{ display: 'grid', gridTemplateColumns: isAdmin ? '1fr 1fr' : '1fr', gap: 'var(--space-xl)' }}>
+      {/* Quick Actions + Recent Tasks + Scoreboard */}
+      <div style={{ display: 'grid', gridTemplateColumns: isAdmin ? '1fr 1fr 1fr' : '1fr 1fr', gap: 'var(--space-xl)' }}>
         {/* Quick Actions */}
         {isAdmin && (
           <div className="glass-card" style={{ padding: 'var(--space-xl)' }}>
@@ -320,9 +317,88 @@ export default function DashboardPage() {
             </div>
           )}
         </div>
+
+        {/* Scoreboard / Leaderboard */}
+        <div className="glass-card" style={{ padding: 'var(--space-xl)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-lg)' }}>
+            <h3 className="heading-3">XP Scoreboard 🏆</h3>
+          </div>
+
+          {leaderboard.length === 0 ? (
+            <div className="empty-state" style={{ padding: 'var(--space-xl)' }}>
+              <div className="empty-state-icon">🎮</div>
+              <h3>No points yet</h3>
+              <p>Complete tasks to earn XP</p>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-md)' }}>
+              {leaderboard.map((u, index) => (
+                <div
+                  key={u._id}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '12px',
+                    padding: '0.75rem var(--space-md)',
+                    borderRadius: 'var(--radius-md)',
+                    background: index === 0 ? 'rgba(255, 215, 0, 0.15)' : index === 1 ? 'rgba(192, 192, 192, 0.15)' : index === 2 ? 'rgba(205, 127, 50, 0.15)' : 'var(--bg-secondary)',
+                    border: '1px solid var(--border-color)',
+                  }}
+                >
+                  <div style={{
+                    width: '28px',
+                    height: '28px',
+                    borderRadius: '50%',
+                    background: index === 0 ? 'gold' : index === 1 ? 'silver' : index === 2 ? '#cd7f32' : 'var(--accent-primary)',
+                    color: 'black',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontWeight: 'bold',
+                    fontSize: '0.8rem',
+                    flexShrink: 0
+                  }}>
+                    {index + 1}
+                  </div>
+                  
+                  {u.avatar ? (
+                    <img src={u.avatar} alt={u.name} style={{ width: '32px', height: '32px', borderRadius: '50%', objectFit: 'cover' }} />
+                  ) : (
+                    <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: 'var(--accent-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold' }}>
+                      {u.name?.charAt(0).toUpperCase()}
+                    </div>
+                  )}
+
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{
+                      fontWeight: 600,
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                    }}>
+                      {u.name}
+                    </div>
+                  </div>
+                  
+                  <div style={{ 
+                    fontWeight: 700, 
+                    color: index === 0 ? 'gold' : index === 1 ? 'silver' : index === 2 ? '#cd7f32' : 'var(--text-primary)',
+                  }}>
+                    {u.xp || 0} XP
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
       <style>{`
+        @media (max-width: 1024px) {
+          div[style*="grid-template-columns: 1fr 1fr 1fr"] {
+            grid-template-columns: 1fr !important;
+          }
+        }
         @media (max-width: 768px) {
           .stat-cards {
             grid-template-columns: repeat(2, 1fr) !important;

@@ -34,6 +34,10 @@ const projectSchema = new mongoose.Schema(
       enum: ['active', 'archived', 'completed'],
       default: 'active',
     },
+    members: [{
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User'
+    }],
     color: {
       type: String,
       default: '#2dd4bf', // Default turquoise

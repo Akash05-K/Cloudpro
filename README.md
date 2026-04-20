@@ -142,6 +142,7 @@ cloudpro/
 | `GET` | `/api/auth/me` | ✅ | Get current user profile |
 | `POST` | `/api/auth/users` | ✅ Admin | Add user to tenant |
 | `GET` | `/api/auth/users` | ✅ Admin | List tenant users |
+| `PUT` | `/api/auth/tenant` | ✅ Admin | Update tenant details |
 
 ### Projects
 | Method | Endpoint | Auth | Description |

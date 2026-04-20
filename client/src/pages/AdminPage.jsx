@@ -21,9 +21,23 @@ export default function AdminPage() {
   const [webhookUrl, setWebhookUrl] = useState('');
   const [form, setForm] = useState({ name: '', email: '', password: '', role: 'user' });
 
+  const [projects, setProjects] = useState([]);
+  const [selectedUser, setSelectedUser] = useState(null);
+  const [showUserDetails, setShowUserDetails] = useState(false);
+
   useEffect(() => {
     fetchUsers();
+    fetchProjects();
   }, []);
+
+  const fetchProjects = async () => {
+    try {
+      const res = await api.get('/projects');
+      setProjects(res.data.data || []);
+    } catch (err) {
+      console.error('Failed to load projects');
+    }
+  };
 
   const fetchUsers = async () => {
     try {
@@ -129,7 +143,12 @@ export default function AdminPage() {
           </thead>
           <tbody>
             {users.map((u) => (
-              <tr key={u._id}>
+              <tr 
+                key={u._id} 
+                onClick={() => { setSelectedUser(u); setShowUserDetails(true); }}
+                style={{ cursor: 'pointer' }}
+                className="zoom-hover"
+              >
                 <td>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-md)' }}>
                     <div style={{
@@ -259,6 +278,88 @@ export default function AdminPage() {
                 <button type="submit" className="btn btn-primary" id="user-submit-btn">Add Member</button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {/* User Details Modal */}
+      {showUserDetails && selectedUser && (
+        <div className="modal-overlay" onClick={() => setShowUserDetails(false)}>
+          <div className="modal-content" style={{ maxWidth: '600px', width: '90%' }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-md)' }}>
+                <div style={{
+                  width: '48px',
+                  height: '48px',
+                  borderRadius: 'var(--radius-full)',
+                  background: selectedUser.role === 'admin' ? 'var(--gradient-gold)' : 'var(--gradient-accent)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: 'var(--text-inverse)',
+                  fontWeight: 700,
+                  fontSize: '1.25rem',
+                }}>
+                  {selectedUser.name?.charAt(0)?.toUpperCase()}
+                </div>
+                <div>
+                  <h2 style={{ margin: 0, fontSize: '1.25rem' }}>{selectedUser.name}</h2>
+                  <span className={`badge ${selectedUser.role === 'admin' ? 'badge-admin' : 'badge-user'}`} style={{ marginTop: '4px' }}>
+                    {selectedUser.role.toUpperCase()}
+                  </span>
+                </div>
+              </div>
+              <button className="btn btn-icon btn-ghost" onClick={() => setShowUserDetails(false)}>
+                <HiOutlineX size={20} />
+              </button>
+            </div>
+
+            <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-lg)' }}>
+              {/* Basic Details */}
+              <div style={{ background: 'var(--bg-secondary)', padding: 'var(--space-md)', borderRadius: 'var(--radius-md)' }}>
+                <h4 style={{ color: 'var(--text-secondary)', marginBottom: 'var(--space-sm)' }}>Basic Details</h4>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-md)' }}>
+                  <div>
+                    <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem', textTransform: 'uppercase' }}>Email Address</span>
+                    <p style={{ fontWeight: 500, fontSize: '0.9rem' }}>{selectedUser.email}</p>
+                  </div>
+                  <div>
+                    <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem', textTransform: 'uppercase' }}>Joined On</span>
+                    <p style={{ fontWeight: 500, fontSize: '0.9rem' }}>{new Date(selectedUser.createdAt).toLocaleDateString()}</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Projects Involved In */}
+              <div>
+                <h4 style={{ color: 'var(--text-secondary)', marginBottom: 'var(--space-sm)' }}>
+                  Projects Involved In ({projects.filter(p => p.members?.some(m => m._id === selectedUser._id)).length})
+                </h4>
+                <div style={{ overflowY: 'auto', maxHeight: '300px', display: 'flex', flexDirection: 'column', gap: '8px', paddingRight: '8px' }}>
+                  {projects.filter(p => p.members?.some(m => m._id === selectedUser._id)).length === 0 ? (
+                    <div className="empty-state" style={{ padding: 'var(--space-md)', background: 'var(--bg-secondary)' }}>
+                      <p style={{ margin: 0, fontSize: '0.875rem' }}>User is not a member of any projects.</p>
+                    </div>
+                  ) : (
+                    projects.filter(p => p.members?.some(m => m._id === selectedUser._id)).map(project => (
+                      <div key={project._id} className="glass-card" style={{ padding: '12px var(--space-md)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <div>
+                          <h5 style={{ fontSize: '0.95rem', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                             <span style={{ display: 'inline-block', width: '10px', height: '10px', borderRadius: '50%', background: project.color }}></span>
+                             {project.title}
+                          </h5>
+                          <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: 0 }}>
+                            {project.taskCount} Tasks | {project.completedCount} Done
+                          </p>
+                        </div>
+                        <span className={`badge badge-${project.status === 'active' ? 'todo' : project.status === 'completed' ? 'done' : 'review'}`}>
+                          {project.status.toUpperCase()}
+                        </span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       )}

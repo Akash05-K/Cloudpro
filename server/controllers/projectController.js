@@ -29,7 +29,7 @@ const getProjects = async (req, res, next) => {
       .populate('createdBy', 'name email')
       .sort({ createdAt: -1 });
 
-    // Get task counts for each project
+    // Get task counts and members for each project
     const projectsWithCounts = await Promise.all(
       projects.map(async (project) => {
         const taskCount = await Task.countDocuments({
@@ -41,10 +41,25 @@ const getProjects = async (req, res, next) => {
           tenantId: req.tenantId,
           status: 'done',
         });
+
+        // Find all unique users assigned to tasks in this project
+        const memberIds = await Task.distinct('assignedTo', {
+          projectId: project._id,
+          tenantId: req.tenantId,
+          assignedTo: { $ne: null }
+        });
+        
+        // Combine implicit (from tasks) and explicit (from project.members)
+        const explicitMembers = project.members || [];
+        const allMemberIds = [...new Set([...explicitMembers.map(id => id.toString()), ...memberIds.map(id => id.toString())])];
+        
+        const members = await User.find({ _id: { $in: allMemberIds } }).select('name email avatar role');
+
         return {
           ...project.toObject(),
           taskCount,
           completedCount,
+          members,
         };
       })
     );
@@ -109,6 +124,7 @@ const createProject = async (req, res, next) => {
       color: req.body.color || '#2dd4bf',
       tenantId: req.tenantId,
       createdBy: req.userId,
+      members: [req.userId],
     });
 
     const populated = await project.populate('createdBy', 'name email');
@@ -139,23 +155,20 @@ const createProject = async (req, res, next) => {
  */
 const updateProject = async (req, res, next) => {
   try {
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-      return res.status(400).json({
-        success: false,
-        message: 'Validation failed',
-        errors: errors.array(),
-      });
+    const updateData = {};
+    if (req.body.title) updateData.title = req.body.title;
+    if (req.body.description !== undefined) updateData.description = req.body.description;
+    if (req.body.status) updateData.status = req.body.status;
+    if (req.body.color) updateData.color = req.body.color;
+
+    let updateOperation = { $set: updateData };
+    if (req.body.addMember) {
+      updateOperation.$addToSet = { members: req.body.addMember };
     }
 
     const project = await Project.findOneAndUpdate(
       { _id: req.params.id, tenantId: req.tenantId },
-      {
-        title: req.body.title,
-        description: req.body.description,
-        status: req.body.status,
-        color: req.body.color,
-      },
+      updateOperation,
       { new: true, runValidators: true }
     ).populate('createdBy', 'name email');
 

@@ -32,7 +32,9 @@ router.get('/me', auth, getMe);
 
 // Admin-only routes
 router.post('/users', auth, tenant, roleCheck('admin'), addUser);
-router.get('/users', auth, tenant, roleCheck('admin'), getUsers);
 router.put('/tenant', auth, tenant, roleCheck('admin'), updateTenant);
+
+// Organization routes (accessible to all tenant users)
+router.get('/users', auth, tenant, getUsers);
 
 module.exports = router;

@@ -171,6 +171,9 @@ export default function TasksPage() {
         attachmentOriginalName: originalName,
       });
       setTasks((prev) => prev.map((t) => (t._id === taskId ? res.data.data : t)));
+      if (editingTask && editingTask._id === taskId) {
+        setEditingTask({ ...editingTask, attachmentUrl: url, attachmentOriginalName: originalName });
+      }
       toast.success('File attached');
     } catch (err) {
       toast.error('Upload failed');
@@ -264,12 +267,17 @@ export default function TasksPage() {
                 <th>Bounty / Priority</th>
                 <th>Assigned</th>
                 <th>Due Date</th>
-                <th style={{ width: '100px' }}>Actions</th>
+                {isAdmin && <th style={{ width: '100px' }}>Actions</th>}
               </tr>
             </thead>
             <tbody>
               {filteredTasks.map((task) => (
-                <tr key={task._id}>
+                <tr 
+                  key={task._id} 
+                  onClick={() => openEditModal(task)}
+                  style={{ cursor: 'pointer' }}
+                  className="zoom-hover"
+                >
                   <td>
                     <div style={{ fontWeight: 500 }}>{task.title}</div>
                     {task.attachmentUrl && (
@@ -277,6 +285,7 @@ export default function TasksPage() {
                         href={`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/upload/download?url=${encodeURIComponent(task.attachmentUrl)}&filename=${encodeURIComponent(task.attachmentOriginalName || 'attachment')}`}
                         onClick={async (e) => {
                           e.preventDefault();
+                          e.stopPropagation();
                           try {
                             const response = await api.get(`/upload/download?url=${encodeURIComponent(task.attachmentUrl)}&filename=${encodeURIComponent(task.attachmentOriginalName || 'attachment')}`, {
                               responseType: 'blob',
@@ -326,7 +335,7 @@ export default function TasksPage() {
                       {task.projectId?.title || '—'}
                     </span>
                   </td>
-                  <td>
+                  <td onClick={(e) => e.stopPropagation()}>
                     <select
                       className={`badge ${statusBadgeClass[task.status]}`}
                       value={task.status}
@@ -365,33 +374,34 @@ export default function TasksPage() {
                       {task.dueDate ? new Date(task.dueDate).toLocaleDateString() : '—'}
                     </span>
                   </td>
-                  <td>
-                    <div style={{ display: 'flex', gap: '2px' }}>
-                      <button className="btn btn-icon btn-ghost btn-sm" onClick={() => openEditModal(task)} title="Edit">
-                        <HiOutlinePencil size={15} />
-                      </button>
-                      {/* File upload */}
-                      <label className="btn btn-icon btn-ghost btn-sm" title="Attach file" style={{ cursor: 'pointer' }}>
-                        <HiOutlineUpload size={15} />
-                        <input
-                          type="file"
-                          style={{ display: 'none' }}
-                          onChange={(e) => handleFileUpload(e, task._id)}
-                          accept="image/*,.pdf,.doc,.docx"
-                        />
-                      </label>
-                      {isAdmin && (
+                  {isAdmin && (
+                    <td onClick={(e) => e.stopPropagation()}>
+                      <div style={{ display: 'flex', gap: '2px' }}>
+                        <button className="btn btn-icon btn-ghost btn-sm" onClick={(e) => { e.stopPropagation(); openEditModal(task); }} title="Edit">
+                          <HiOutlinePencil size={15} />
+                        </button>
+                        {/* File upload */}
+                        <label className="btn btn-icon btn-ghost btn-sm" title="Attach file" style={{ cursor: 'pointer' }}>
+                          <HiOutlineUpload size={15} />
+                          <input
+                            type="file"
+                            style={{ display: 'none' }}
+                            onChange={(e) => handleFileUpload(e, task._id)}
+                            onClick={(e) => e.stopPropagation()}
+                            accept="image/*,.pdf,.doc,.docx"
+                          />
+                        </label>
                         <button
                           className="btn btn-icon btn-ghost btn-sm"
-                          onClick={() => handleDelete(task._id)}
+                          onClick={(e) => { e.stopPropagation(); handleDelete(task._id); }}
                           title="Delete"
                           style={{ color: 'var(--status-error)' }}
                         >
                           <HiOutlineTrash size={15} />
                         </button>
-                      )}
-                    </div>
-                  </td>
+                      </div>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -427,16 +437,22 @@ export default function TasksPage() {
               <div className="modal-body">
                 <div className="form-group">
                   <label className="form-label">Title</label>
-                  <input
-                    type="text"
-                    className="form-input"
-                    placeholder="Task title"
-                    value={form.title}
-                    onChange={(e) => setForm({ ...form, title: e.target.value })}
-                    required
-                    id="task-title-input"
-                    autoFocus
-                  />
+                  {isAdmin ? (
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder="Task title"
+                      value={form.title}
+                      onChange={(e) => setForm({ ...form, title: e.target.value })}
+                      required
+                      id="task-title-input"
+                      autoFocus
+                    />
+                  ) : (
+                    <div style={{ fontWeight: '500', fontSize: '1.2rem', padding: '0.25rem 0', color: 'var(--text-primary)' }}>
+                      {form.title}
+                    </div>
+                  )}
                 </div>
                 
                 {isAdmin && (
@@ -453,16 +469,18 @@ export default function TasksPage() {
                   </div>
                 )}
                 
-                <div className="form-group">
-                  <label className="form-label">Description</label>
-                  <textarea
-                    className="form-textarea"
-                    placeholder="Describe the task..."
-                    value={form.description}
-                    onChange={(e) => setForm({ ...form, description: e.target.value })}
-                    id="task-desc-input"
-                  />
-                </div>
+                {isAdmin && (
+                  <div className="form-group">
+                    <label className="form-label">Description</label>
+                    <textarea
+                      className="form-textarea"
+                      placeholder="Describe the task..."
+                      value={form.description}
+                      onChange={(e) => setForm({ ...form, description: e.target.value })}
+                      id="task-desc-input"
+                    />
+                  </div>
+                )}
                 <div className="form-group">
                   <label className="form-label">Project</label>
                   <select
@@ -470,13 +488,14 @@ export default function TasksPage() {
                     value={form.projectId}
                     onChange={(e) => setForm({ ...form, projectId: e.target.value })}
                     required
+                    disabled={!isAdmin}
                     id="task-project-select"
                   >
                     <option value="">Select project</option>
                     {projects.map((p) => <option key={p._id} value={p._id}>{p.title}</option>)}
                   </select>
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-md)' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: isAdmin ? '1fr 1fr' : '1fr', gap: 'var(--space-md)' }}>
                   <div className="form-group">
                     <label className="form-label">Status</label>
                     <select
@@ -487,39 +506,60 @@ export default function TasksPage() {
                       {statusOptions.map((s) => <option key={s} value={s}>{s}</option>)}
                     </select>
                   </div>
-                  <div className="form-group">
-                    <label className="form-label">Priority</label>
-                    <select
-                      className="form-select"
-                      value={form.priority}
-                      onChange={(e) => setForm({ ...form, priority: e.target.value })}
-                    >
-                      {priorityOptions.map((p) => <option key={p} value={p}>{p}</option>)}
-                    </select>
-                  </div>
+                  {isAdmin && (
+                    <div className="form-group">
+                      <label className="form-label">Priority</label>
+                      <select
+                        className="form-select"
+                        value={form.priority}
+                        onChange={(e) => setForm({ ...form, priority: e.target.value })}
+                      >
+                        {priorityOptions.map((p) => <option key={p} value={p}>{p}</option>)}
+                      </select>
+                    </div>
+                  )}
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-md)' }}>
-                  <div className="form-group">
-                    <label className="form-label">Assigned To</label>
-                    <select
-                      className="form-select"
-                      value={form.assignedTo}
-                      onChange={(e) => setForm({ ...form, assignedTo: e.target.value })}
-                    >
-                      <option value="">Unassigned</option>
-                      {users.map((u) => <option key={u._id} value={u._id}>{u.name}</option>)}
-                    </select>
+                {isAdmin && (
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-md)' }}>
+                    <div className="form-group">
+                      <label className="form-label">Assigned To</label>
+                      <select
+                        className="form-select"
+                        value={form.assignedTo}
+                        onChange={(e) => setForm({ ...form, assignedTo: e.target.value })}
+                      >
+                        <option value="">Unassigned</option>
+                        {users.map((u) => <option key={u._id} value={u._id}>{u.name}</option>)}
+                      </select>
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">Due Date</label>
+                      <input
+                        type="date"
+                        className="form-input"
+                        value={form.dueDate}
+                        onChange={(e) => setForm({ ...form, dueDate: e.target.value })}
+                      />
+                    </div>
                   </div>
+                )}
+
+                {editingTask && (
                   <div className="form-group">
-                    <label className="form-label">Due Date</label>
-                    <input
-                      type="date"
-                      className="form-input"
-                      value={form.dueDate}
-                      onChange={(e) => setForm({ ...form, dueDate: e.target.value })}
+                    <label className="form-label">Task Attachment (Upload new file)</label>
+                    <input 
+                      type="file" 
+                      className="form-input" 
+                      onChange={(e) => handleFileUpload(e, editingTask._id)}
+                      accept="image/*,.pdf,.doc,.docx"
                     />
+                    {editingTask.attachmentUrl && (
+                      <p style={{ marginTop: '0.5rem', fontSize: '0.875rem' }}>
+                        Current file: <a href={editingTask.attachmentUrl} target="_blank" rel="noreferrer" style={{ color: 'var(--accent-primary)' }}>{editingTask.attachmentOriginalName || 'Download'}</a>
+                      </p>
+                    )}
                   </div>
-                </div>
+                )}
 
                 <div className="form-group">
                   <label className="form-label">Checklists & Subtasks</label>
@@ -543,28 +583,33 @@ export default function TasksPage() {
                           value={st.title}
                           placeholder="Subtask title"
                           required
+                          disabled={!isAdmin}
                           onChange={(e) => {
                             const newSt = [...form.subtasks];
                             newSt[i].title = e.target.value;
                             setForm({ ...form, subtasks: newSt });
                           }}
                         />
-                        <button type="button" className="btn btn-icon btn-ghost btn-sm" onClick={() => {
-                          const newSt = form.subtasks.filter((_, idx) => idx !== i);
-                          setForm({ ...form, subtasks: newSt });
-                        }}>
-                          <HiOutlineX />
-                        </button>
+                        {isAdmin && (
+                          <button type="button" className="btn btn-icon btn-ghost btn-sm" onClick={() => {
+                            const newSt = form.subtasks.filter((_, idx) => idx !== i);
+                            setForm({ ...form, subtasks: newSt });
+                          }}>
+                            <HiOutlineX />
+                          </button>
+                        )}
                       </div>
                     ))}
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm"
-                      style={{ alignSelf: 'flex-start' }}
-                      onClick={() => setForm({ ...form, subtasks: [...(form.subtasks || []), { title: '', isCompleted: false }] })}
-                    >
-                      <HiOutlinePlus /> Add Subtask
-                    </button>
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        style={{ alignSelf: 'flex-start' }}
+                        onClick={() => setForm({ ...form, subtasks: [...(form.subtasks || []), { title: '', isCompleted: false }] })}
+                      >
+                        <HiOutlinePlus /> Add Subtask
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
